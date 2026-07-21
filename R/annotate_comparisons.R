@@ -188,6 +188,15 @@ annotate_comparisons <- function(
   spec <- .resolve_provider(model_provider)
   if (is.null(model)) model <- spec$default
 
+  if (!parallel && !spec$batch) {
+    message(
+      "The Batch API is not available for provider \"", model_provider,
+      "\"; using parallel_chat_text() instead. Results are immediate but ",
+      "priced at standard rates."
+    )
+    parallel <- TRUE
+  }
+
   if (is.null(system_prompt)) {
     system_prompt <- if (allow_ties) {
       "Respond with 'A', 'B', or 'tie'."

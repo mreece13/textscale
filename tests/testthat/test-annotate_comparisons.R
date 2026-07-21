@@ -204,3 +204,50 @@ test_that("an explicit model overrides the registry default", {
                        parallel = TRUE)
   expect_equal(captured, "claude-opus-4-5")
 })
+
+# --- batch fallback -------------------------------------------------------
+
+test_that("non-batch provider falls back to parallel with a message", {
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts)),
+    .batch_chat_text = function(...) stop("batch must not be called")
+  )
+
+  expect_message(
+    annotate_comparisons(comparisons, instructions = "?",
+                         model_provider = "ollama", parallel = FALSE),
+    "Batch API is not available"
+  )
+})
+
+test_that("batch-capable provider does not fall back", {
+  used_batch <- FALSE
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .batch_chat_text = function(chat, prompts, ...) {
+      used_batch <<- TRUE
+      rep("A", length(prompts))
+    },
+    .parallel_chat_text = function(...) stop("parallel must not be called")
+  )
+
+  tmp <- tempfile(fileext = ".json")
+  on.exit(unlink(tmp), add = TRUE)
+  annotate_comparisons(comparisons, instructions = "?",
+                       model_provider = "anthropic", parallel = FALSE, path = tmp)
+  expect_true(used_batch)
+})
+
+test_that("parallel = TRUE on a non-batch provider emits no fallback message", {
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  expect_no_message(
+    annotate_comparisons(comparisons, instructions = "?",
+                         model_provider = "ollama", parallel = TRUE),
+    message = "Batch API is not available"
+  )
+})

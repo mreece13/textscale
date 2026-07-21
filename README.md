@@ -34,6 +34,19 @@ readRenviron("~/.Renviron")  # reload so the key is available immediately
 You can get a key at [platform.openai.com](https://platform.openai.com/api-keys).
 To verify it's set: `Sys.getenv("OPENAI_API_KEY")`.
 
+To use a provider other than OpenAI, set `llm_provider` (and optionally
+`llm_model`):
+
+``` r
+result <- textscale(documents, prompt = "Which text is more conservative?",
+                    llm_provider = "anthropic")
+```
+
+Each provider reads its own credentials — see the corresponding `ellmer`
+`chat_*()` function for details. Run
+`annotate_comparisons(data.frame(), model_provider = "?")` to see the full
+list of valid provider names in the resulting error message.
+
 Scoring image documents (`document_type = "image"` in `textscale()`) also
 requires an [OpenRouter](https://openrouter.ai/) API key, set as
 `OPENROUTER_API_KEY`, used to retrieve multimodal embeddings. Add it to

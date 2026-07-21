@@ -14,7 +14,8 @@ textscale(
   n_train = 10000,
   n_test = 5000,
   seed = NULL,
-  llm_model = "gpt-5.4-mini",
+  llm_provider = "openai",
+  llm_model = NULL,
   embedding_model = NULL,
   embeddings_cache = "textscale_embeddings.rds",
   annotations_cache = "textscale_annotations.rds",
@@ -68,8 +69,14 @@ Defaults to \code{5000}.}
 \item{seed}{Integer random seed for reproducible pair sampling.
 Defaults to \code{NULL}.}
 
-\item{llm_model}{OpenAI model name used for annotation. Defaults to
-\code{"gpt-5.4-mini"}.}
+\item{llm_provider}{Character string naming the LLM provider used for
+annotation. Defaults to \code{"openai"}. Passed to
+\code{\link[=annotate_comparisons]{annotate_comparisons()}} as \code{model_provider}; see there for the full
+list of supported providers.}
+
+\item{llm_model}{Character string naming the model to use within
+\code{llm_provider}. When \code{NULL} (the default), a provider-specific
+default is used.}
 
 \item{embedding_model}{Character string naming the embedding model to
 use. When \code{NULL} (the default), \code{\link[=get_embeddings]{get_embeddings()}} picks a built-in

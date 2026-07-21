@@ -38,8 +38,13 @@
 #'   Defaults to `5000`.
 #' @param seed Integer random seed for reproducible pair sampling.
 #'   Defaults to `NULL`.
-#' @param llm_model OpenAI model name used for annotation. Defaults to
-#'   `"gpt-5.4-mini"`.
+#' @param llm_provider Character string naming the LLM provider used for
+#'   annotation. Defaults to `"openai"`. Passed to
+#'   [annotate_comparisons()] as `model_provider`; see there for the full
+#'   list of supported providers.
+#' @param llm_model Character string naming the model to use within
+#'   `llm_provider`. When `NULL` (the default), a provider-specific
+#'   default is used.
 #' @param embeddings_cache File path for caching embeddings as an RDS
 #'   file. Passed to [get_embeddings()]. Defaults to
 #'   `"textscale_embeddings.rds"` in the current working directory.

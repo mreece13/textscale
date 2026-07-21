@@ -93,18 +93,22 @@
 #' column in `comparisons` with `{{column_name}}` syntax (most
 #' commonly `{{text_a}}` and `{{text_b}}`).
 #'
-#' By default, annotations are submitted via the OpenAI Batch API
-#' ([ellmer::batch_chat_text()]), which is 50% cheaper than standard
-#' pricing but may take up to 24 hours to complete. The `path` argument
+#' By default, annotations are submitted via the provider's Batch API
+#' ([ellmer::batch_chat_text()]), which is typically around 50% cheaper
+#' than standard pricing but may take up to 24 hours to complete. Only
+#' `"openai"`, `"anthropic"`, `"google_gemini"`, and `"groq"` support
+#' batching; for any other provider the function falls back to
+#' [ellmer::parallel_chat_text()] automatically. The `path` argument
 #' checkpoints batch progress to a `.json` file so interrupted jobs can
 #' be resumed without re-calling the API. Set `parallel = TRUE` to use
 #' [ellmer::parallel_chat_text()] instead, which returns results
 #' immediately at standard API prices.
 #'
-#' Before sending requests to the API, the function prints an estimated
-#' cost based on approximate token counts (1 token ≈ 4 characters) and
-#' published OpenAI prices. The estimate assumes one output token per
-#' comparison (single-letter response). Prices may be out of date; see
+#' When `model_provider = "openai"`, the function prints an estimated
+#' cost before sending requests, based on approximate token counts
+#' (1 token ~ 4 characters) and published OpenAI prices, assuming one
+#' output token per comparison. No estimate is printed for other
+#' providers. Prices may be out of date; see
 #' <https://openai.com/api/pricing/> for current rates.
 #'
 #' @param comparisons A tibble produced by
@@ -119,9 +123,20 @@
 #'   `"A: {{text_a}}\\nB: {{text_b}}"`. Override this only if you need
 #'   a non-standard document layout. Ignored when
 #'   `document_type = "image"`.
-#' @param model Character string naming the OpenAI model to use.
-#'   Defaults to `"gpt-5.4-mini"`. When `document_type = "image"`, must
-#'   name a vision-capable model.
+#' @param model_provider Character string naming the LLM provider, passed
+#'   to the corresponding [ellmer] chat constructor. Defaults to
+#'   `"openai"`. Supported values include `"openai"`, `"anthropic"`,
+#'   `"google_gemini"`, `"groq"`, `"ollama"`, `"openrouter"`, and
+#'   `"mistral"`; supplying an unrecognised value raises an error listing
+#'   every valid option. Providers other than `"openai"`, `"anthropic"`,
+#'   `"google_gemini"`, and `"groq"` do not support the Batch API, so
+#'   `parallel` is set to `TRUE` automatically with a message.
+#' @param model Character string naming the model to use within
+#'   `model_provider`. When `NULL` (the default), a provider-specific
+#'   default is used: `"gpt-5.4-mini"` for `"openai"` and
+#'   `"claude-haiku-4-5"` for `"anthropic"`; other providers fall back to
+#'   whatever default `ellmer` supplies. When `document_type = "image"`,
+#'   must name a vision-capable model.
 #' @param document_type One of `"text"` (default) or `"image"`. When
 #'   `"image"`, `text_a`/`text_b` in `comparisons` are treated as paths
 #'   to local image files: each is attached to the LLM turn via
@@ -156,6 +171,10 @@
 #'   textscale carry a prompt hash and will be ignored if the prompt
 #'   changes; externally supplied caches (no hash attribute) bypass
 #'   this check.
+#'   Note that the cache key covers the prompt and system prompt but not
+#'   `model_provider` or `model`. Changing provider or model will reuse
+#'   existing cached annotations; delete the cache file or point `cache`
+#'   at a new path to re-annotate.
 #' @param ... Additional arguments passed to
 #'   [ellmer::batch_chat_text()] or [ellmer::parallel_chat_text()].
 #'

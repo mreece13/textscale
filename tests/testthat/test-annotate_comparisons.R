@@ -283,6 +283,16 @@ test_that("cost estimate is suppressed for non-openai providers", {
   )
 })
 
+# Isolates the provider gate from model-name coincidence: "gpt-4o-mini" IS a
+# key in .model_prices, so only the provider check can suppress the estimate
+# here. Removing that guard makes this test fail; the anthropic test above
+# would still pass.
+test_that("cost estimate is suppressed for a non-openai provider even when the model name is priced", {
+  expect_true("gpt-4o-mini" %in% names(.model_prices))
+  expect_null(.cost_estimate_message(list("a"), "sys", "gpt-4o-mini", provider = "openrouter"))
+  expect_null(.cost_estimate_message_image(1, "sys", "gpt-4o-mini", provider = "openrouter"))
+})
+
 test_that("a NULL model does not error the cost estimator", {
   expect_null(.cost_estimate_message(list("a"), "sys", NULL, provider = "openai"))
   expect_null(.cost_estimate_message_image(1, "sys", NULL, provider = "openai"))

@@ -119,8 +119,12 @@ test_that(".chat_provider passes the model through", {
 test_that(".chat_provider omits model when NULL, deferring to ellmer", {
   withr::local_envvar(OPENAI_API_KEY = "sk-fake-not-used")
   chat <- .chat_provider("openai", system_prompt = "sys", model = NULL)
-  # ellmer 0.4.2's own default, not ours -- proves we passed no model argument.
-  expect_equal(chat$get_model(), "gpt-5.4")
+  # Deliberately not asserting ellmer's default by name: that value is
+  # upstream's to change, and pinning it here would fail on ellmer upgrades
+  # for reasons unrelated to this package. Asserting it is *not* our registry
+  # default is enough to prove we passed no model argument.
+  expect_type(chat$get_model(), "character")
+  expect_false(identical(chat$get_model(), .providers$openai$default))
 })
 
 test_that(".chat_provider dispatches to the requested provider", {
@@ -654,28 +658,26 @@ Append to `tests/testthat/test-annotate_comparisons.R`:
 ```r
 test_that("textscale() forwards llm_provider and llm_model", {
   captured <- NULL
-  local_mocked_bindings(
-    annotate_comparisons = function(comparisons, model_provider, model, ...) {
-      captured <<- list(provider = model_provider, model = model)
-      comparisons$winner <- "A"
-      comparisons
-    },
-    .package = "textscale"
-  )
+  # Every downstream step is stubbed so the pipeline runs to completion with
+  # three toy documents. No try() wrapper: an error anywhere here is a real
+  # failure and should surface as one.
   local_mocked_bindings(
     get_embeddings = function(documents, ...) {
       m <- matrix(stats::rnorm(length(documents) * 4), nrow = length(documents))
       rownames(m) <- documents
       m
     },
-    .package = "textscale"
+    annotate_comparisons = function(comparisons, model_provider, model, ...) {
+      captured <<- list(provider = model_provider, model = model)
+      comparisons$winner <- "A"
+      comparisons
+    },
+    fit_model = function(...) structure(list(), class = "textscale_model"),
+    score_documents = function(...) stats::setNames(rep(0, length(docs)), docs)
   )
 
-  try(
-    textscale(docs, prompt = "?", llm_provider = "ollama", llm_model = "llama3.2",
-              validate = FALSE, embeddings_cache = NULL, annotations_cache = NULL),
-    silent = TRUE
-  )
+  textscale(docs, prompt = "?", llm_provider = "ollama", llm_model = "llama3.2",
+            validate = FALSE, embeddings_cache = NULL, annotations_cache = NULL)
 
   expect_equal(captured$provider, "ollama")
   expect_equal(captured$model, "llama3.2")

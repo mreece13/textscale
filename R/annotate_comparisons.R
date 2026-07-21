@@ -1,9 +1,5 @@
 #' @keywords internal
 #' @export
-.chat_openai <- function(...) ellmer::chat_openai(...)
-
-#' @keywords internal
-#' @export
 .batch_chat_text <- function(...) ellmer::batch_chat_text(...)
 
 #' @keywords internal
@@ -176,7 +172,8 @@ annotate_comparisons <- function(
     comparisons,
     instructions = NULL,
     prompt = "A: {{text_a}}\nB: {{text_b}}",
-    model = "gpt-5.4-mini",
+    model_provider = "openai",
+    model = NULL,
     document_type = c("text", "image"),
     resize = "high",
     system_prompt = NULL,
@@ -187,6 +184,9 @@ annotate_comparisons <- function(
     ...) {
 
   document_type <- match.arg(document_type)
+
+  spec <- .resolve_provider(model_provider)
+  if (is.null(model)) model <- spec$default
 
   if (is.null(system_prompt)) {
     system_prompt <- if (allow_ties) {
@@ -249,7 +249,7 @@ annotate_comparisons <- function(
 
   # Annotate only uncached rows
   new_rows <- comparisons[needs_annotation, ]
-  chat <- .chat_openai(system_prompt, model = model)
+  chat <- .chat_provider(model_provider, system_prompt, model)
 
   if (document_type == "image") {
     prompts <- Map(function(path_a, path_b) {
@@ -261,14 +261,22 @@ annotate_comparisons <- function(
       )
     }, new_rows$text_a, new_rows$text_b)
 
-    cost_msg <- .cost_estimate_message_image(length(prompts), system_prompt, model, batch = !parallel)
+    cost_msg <- if (is.null(model)) {
+      NULL
+    } else {
+      .cost_estimate_message_image(length(prompts), system_prompt, model, batch = !parallel)
+    }
   } else {
     prompts <- do.call(
       ellmer::interpolate,
       c(list(prompt), as.list(new_rows))
     )
 
-    cost_msg <- .cost_estimate_message(prompts, system_prompt, model, batch = !parallel)
+    cost_msg <- if (is.null(model)) {
+      NULL
+    } else {
+      .cost_estimate_message(prompts, system_prompt, model, batch = !parallel)
+    }
   }
   if (!is.null(cost_msg)) message(cost_msg)
 

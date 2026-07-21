@@ -18,7 +18,7 @@ test_that("cache file is written after annotation", {
   on.exit(unlink(tmp_cache))
 
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
   )
 
@@ -31,7 +31,7 @@ test_that("cache file is written after annotation", {
 
 test_that("allow_ties = TRUE preserves tie responses", {
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) c("A", "tie", "B")
   )
 
@@ -42,7 +42,7 @@ test_that("allow_ties = TRUE preserves tie responses", {
 
 test_that("annotation summary reports total and tie count", {
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) c("A", "tie", "B")
   )
 
@@ -55,7 +55,7 @@ test_that("annotation summary reports total and tie count", {
 
 test_that("annotation summary omits tie count when none", {
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) c("A", "B", "A")
   )
 
@@ -68,7 +68,7 @@ test_that("annotation summary omits tie count when none", {
 
 test_that("allow_ties = FALSE warns on tie responses", {
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) c("A", "Tie", "B")
   )
 
@@ -81,7 +81,7 @@ test_that("allow_ties = FALSE warns on tie responses", {
 
 test_that("tie variants are normalised to lowercase 'tie'", {
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) c("A", " Tie ", "TIE")
   )
 
@@ -104,7 +104,7 @@ test_that("document_type = 'image' builds image prompts and skips interpolate", 
 
   captured_prompts <- NULL
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) {
       captured_prompts <<- prompts
       rep("A", length(prompts))
@@ -130,7 +130,7 @@ test_that("document_type = 'image' caching works by file path", {
   on.exit(unlink(tmp_cache))
 
   local_mocked_bindings(
-    .chat_openai = function(...) NULL,
+    .chat_provider = function(...) NULL,
     .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
   )
 
@@ -146,4 +146,61 @@ test_that("document_type = 'image' caching works by file path", {
     "comparison(s) loaded from cache",
     fixed = TRUE
   )
+})
+
+# --- model_provider -------------------------------------------------------
+
+test_that("unknown model_provider errors before any API call", {
+  expect_error(
+    annotate_comparisons(comparisons, instructions = "?",
+                         model_provider = "gpt4", parallel = TRUE),
+    "Unknown `model_provider`"
+  )
+})
+
+test_that("model = NULL resolves to the openai registry default", {
+  captured <- NULL
+  local_mocked_bindings(
+    .chat_provider = function(provider, system_prompt, model) {
+      captured <<- list(provider = provider, model = model)
+      NULL
+    },
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  annotate_comparisons(comparisons, instructions = "?", parallel = TRUE)
+  expect_equal(captured$provider, "openai")
+  expect_equal(captured$model, "gpt-5.4-mini")
+})
+
+test_that("model = NULL stays NULL when the registry default is NULL", {
+  captured <- NULL
+  local_mocked_bindings(
+    .chat_provider = function(provider, system_prompt, model) {
+      captured <<- list(provider = provider, model = model)
+      NULL
+    },
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  annotate_comparisons(comparisons, instructions = "?",
+                       model_provider = "google_gemini", parallel = TRUE)
+  expect_equal(captured$provider, "google_gemini")
+  expect_null(captured$model)
+})
+
+test_that("an explicit model overrides the registry default", {
+  captured <- NULL
+  local_mocked_bindings(
+    .chat_provider = function(provider, system_prompt, model) {
+      captured <<- model
+      NULL
+    },
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  annotate_comparisons(comparisons, instructions = "?",
+                       model_provider = "anthropic", model = "claude-opus-4-5",
+                       parallel = TRUE)
+  expect_equal(captured, "claude-opus-4-5")
 })

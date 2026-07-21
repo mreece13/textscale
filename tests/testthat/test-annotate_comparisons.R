@@ -127,7 +127,11 @@ test_that("document_type = 'image' caching works by file path", {
   )
 
   tmp_cache <- tempfile(fileext = ".rds")
-  on.exit(unlink(tmp_cache))
+  # add = TRUE is required here: a bare on.exit() replaces the frame's handler
+  # list rather than appending, discarding the restore handler that the
+  # local_mocked_bindings() call above registered and leaking .content_image_file
+  # into whichever test file runs next.
+  on.exit(unlink(tmp_cache), add = TRUE)
 
   local_mocked_bindings(
     .chat_provider = function(...) NULL,

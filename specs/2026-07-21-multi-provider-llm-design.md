@@ -35,7 +35,7 @@ dispatches by name, but we keep our own registry because we need two pieces of m
 .providers <- list(
   openai            = list(fn = "chat_openai",            batch = TRUE,  default = "gpt-5.4-mini"),
   anthropic         = list(fn = "chat_anthropic",         batch = TRUE,  default = "claude-haiku-4-5"),
-  google_gemini     = list(fn = "chat_google_gemini",     batch = TRUE,  default = "gemini-2.5-flash"),
+  google_gemini     = list(fn = "chat_google_gemini",     batch = TRUE,  default = NULL),
   groq              = list(fn = "chat_groq",              batch = TRUE,  default = NULL),
   aws_bedrock       = list(fn = "chat_aws_bedrock",       batch = FALSE, default = NULL),
   azure_openai      = list(fn = "chat_azure_openai",      batch = FALSE, default = NULL),
@@ -63,8 +63,18 @@ dispatches by name, but we keep our own registry because we need two pieces of m
 chat_openai(), chat_anthropic(), chat_google_gemini(), and chat_groq()."
 
 `default = NULL` means "pass no `model` argument; let `ellmer` use its own default."
-Curated defaults ship only for the three providers where a cheap tier is unambiguous.
-Every hardcoded model name goes stale, so three to maintain beats twenty-two.
+
+Curated defaults ship for exactly two providers — the ones where `ellmer`'s own default is
+materially more expensive than the cheap tier. Verified against `ellmer` 0.4.2:
+
+| Provider | `ellmer` default | Our default | Why |
+| --- | --- | --- | --- |
+| `openai` | `gpt-5.4` | `gpt-5.4-mini` | Pin for backwards compatibility; ~3x cheaper |
+| `anthropic` | `claude-sonnet-4-6` | `claude-haiku-4-5` | Sonnet is mid-tier, not a cheap default |
+| `google_gemini` | `gemini-3.5-flash` | `NULL` | `ellmer`'s default is already the cheap tier |
+| `groq` | `openai/gpt-oss-20b` | `NULL` | `ellmer`'s default is already a small model |
+
+Every hardcoded model name goes stale, so two to maintain beats twenty-two.
 
 ### 2. Validation — `.resolve_provider()`
 
@@ -92,17 +102,28 @@ Replaces the `.chat_openai()` shim at `R/annotate_comparisons.R:1-3`.
 #' @keywords internal
 #' @export
 .chat_provider <- function(provider, system_prompt, model) {
-  spec <- .resolve_provider(provider)
-  fn   <- getExportedValue("ellmer", spec$fn)
+  fn   <- getExportedValue("ellmer", .resolve_provider(provider)$fn)
   args <- list(system_prompt = system_prompt)
   if (!is.null(model)) args$model <- model
   do.call(fn, args)
 }
 ```
 
-Arguments are passed **by name**. The existing call site uses positional
-`system_prompt`, which is safe for `chat_openai()` but not across providers —
-`chat_ollama()` and others do not share its argument order.
+Arguments are passed **by name**. Verified against `ellmer` 0.4.2: `model` is the 5th
+formal of `chat_openai()` but the 3rd of `chat_ollama()`, so the existing positional call
+at `R/annotate_comparisons.R:252` would silently bind the wrong argument for other
+providers.
+
+**Model resolution happens in `annotate_comparisons()`, not here.** `.chat_provider()`
+receives an already-resolved `model`. This is required because
+`.cost_estimate_message()` needs the concrete model name to look up `.model_prices`; if
+`NULL` were resolved inside `.chat_provider()`, the cost estimate would always miss the
+price table when `model = NULL`. The caller does:
+
+```r
+spec <- .resolve_provider(model_provider)
+if (is.null(model)) model <- spec$default
+```
 
 ### 4. Batch fallback
 
@@ -180,6 +201,8 @@ New tests:
 5. `model = NULL` with a provider whose registry `default` is `NULL` passes no `model`
    argument through to the chat constructor.
 6. The cost-estimate message is absent for a non-OpenAI provider and present for OpenAI.
+7. Every `fn` in `.providers` is an exported `ellmer` function. This is the drift guard —
+   it catches both typos in the registry and upstream renames.
 
 Tests 2–5 assert against arguments captured by a mocked `.chat_provider` /
 `.parallel_chat_text`, so none of them touch the network.
@@ -203,7 +226,7 @@ in the same package.
 
 | Risk | Mitigation |
 | --- | --- |
-| Curated default models go stale | Only three are hardcoded; the rest defer to `ellmer` |
-| `ellmer` renames or drops a `chat_*` function | `getExportedValue()` fails loudly and immediately, naming the missing function |
+| Curated default models go stale | Only two are hardcoded; the rest defer to `ellmer` |
+| `ellmer` renames or drops a `chat_*` function | A unit test asserts every registry `fn` is an `ellmer` export, so drift fails CI rather than user code |
 | `batch = TRUE` set list drifts from `ellmer`'s support | Documented in a comment on the registry citing the `ellmer` docs |
 | Stale cache silently reused across providers | Documented in the `cache` roxygen entry |

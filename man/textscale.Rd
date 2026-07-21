@@ -99,9 +99,12 @@ Set to \code{NULL} to disable checkpointing. Ignored when
 \code{parallel = TRUE}.}
 
 \item{parallel}{Logical. If \code{FALSE} (the default), annotations are
-submitted via the OpenAI Batch API at 50\% of standard prices.
-Set to \code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate
-results at standard prices.}
+submitted via the provider's Batch API, typically around 50\% of
+standard prices. Only \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"},
+and \code{"groq"} support batching; for any other \code{llm_provider} this
+falls back to \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} automatically. Set to
+\code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate results
+at standard prices.}
 
 \item{allow_ties}{Logical. If \code{TRUE} (the default), the LLM may
 respond with \code{"tie"} when the two texts are indistinguishable.

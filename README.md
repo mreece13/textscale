@@ -82,8 +82,9 @@ vignette for a worked example using the Carlson & Montgomery (2017) Wisconsin
 ads dataset.
 
 `textscale()` handles the full pipeline: generating pairwise comparisons,
-retrieving embeddings, annotating pairs via the OpenAI Batch API, fitting
-and validating a model on a held-out test split, refitting on all
+retrieving embeddings, annotating pairs via the LLM provider's Batch API
+(falling back to parallel requests for providers that don't offer one),
+fitting and validating a model on a held-out test split, refitting on all
 comparisons, and returning scores for every document.
 
 The individual pipeline steps are also exported if you need finer control:

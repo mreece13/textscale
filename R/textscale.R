@@ -59,9 +59,12 @@
 #'   Set to `NULL` to disable checkpointing. Ignored when
 #'   `parallel = TRUE`.
 #' @param parallel Logical. If `FALSE` (the default), annotations are
-#'   submitted via the OpenAI Batch API at 50% of standard prices.
-#'   Set to `TRUE` to use [ellmer::parallel_chat_text()] for immediate
-#'   results at standard prices.
+#'   submitted via the provider's Batch API, typically around 50% of
+#'   standard prices. Only `"openai"`, `"anthropic"`, `"google_gemini"`,
+#'   and `"groq"` support batching; for any other `llm_provider` this
+#'   falls back to [ellmer::parallel_chat_text()] automatically. Set to
+#'   `TRUE` to use [ellmer::parallel_chat_text()] for immediate results
+#'   at standard prices.
 #' @param method Fitting method passed to [fit_model()]. One of
 #'   `"ridge"` (default), `"lasso"`, `"enet"`, or `"svm"`.
 #' @param ci Logical. If `TRUE`, the `scores` element of the returned

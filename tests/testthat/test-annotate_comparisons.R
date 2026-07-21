@@ -297,3 +297,30 @@ test_that("a NULL model does not error the cost estimator", {
   expect_null(.cost_estimate_message(list("a"), "sys", NULL, provider = "openai"))
   expect_null(.cost_estimate_message_image(1, "sys", NULL, provider = "openai"))
 })
+
+test_that("textscale() forwards llm_provider and llm_model", {
+  captured <- NULL
+  # Every downstream step is stubbed so the pipeline runs to completion with
+  # three toy documents. No try() wrapper: an error anywhere here is a real
+  # failure and should surface as one.
+  local_mocked_bindings(
+    get_embeddings = function(documents, ...) {
+      m <- matrix(stats::rnorm(length(documents) * 4), nrow = length(documents))
+      rownames(m) <- documents
+      m
+    },
+    annotate_comparisons = function(comparisons, model_provider, model, ...) {
+      captured <<- list(provider = model_provider, model = model)
+      comparisons$winner <- "A"
+      comparisons
+    },
+    fit_model = function(...) structure(list(), class = "textscale_model"),
+    score_documents = function(...) stats::setNames(rep(0, length(docs)), docs)
+  )
+
+  textscale(docs, prompt = "?", llm_provider = "ollama", llm_model = "llama3.2",
+            validate = FALSE, embeddings_cache = NULL, annotations_cache = NULL)
+
+  expect_equal(captured$provider, "ollama")
+  expect_equal(captured$model, "llama3.2")
+})

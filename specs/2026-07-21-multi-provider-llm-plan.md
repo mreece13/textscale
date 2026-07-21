@@ -606,9 +606,16 @@ Apply the identical change to `.cost_estimate_message_image()`:
   if (is.null(model) || !model %in% names(.model_prices)) return(NULL)
 ```
 
-- [ ] **Step 4: Update both call sites**
+- [ ] **Step 4: Update both call sites and remove Task 2's interim guards**
 
-In the `document_type == "image"` branch:
+Task 2 wrapped both call sites in `cost_msg <- if (is.null(model)) NULL else ...`.
+That guard was a stopgap: `.cost_estimate_message()` crashed on a `NULL` model, but Task 2
+was scoped out of editing it. Step 3 above moves the check inside both functions, so **the
+call-site wrappers are now redundant and must be deleted** — leaving them would duplicate
+the same condition in two places.
+
+Replace the whole `if (is.null(model)) NULL else ...` expression in the
+`document_type == "image"` branch with a plain call:
 
 ```r
     cost_msg <- .cost_estimate_message_image(
@@ -617,7 +624,7 @@ In the `document_type == "image"` branch:
     )
 ```
 
-In the text branch:
+And in the text branch:
 
 ```r
     cost_msg <- .cost_estimate_message(
@@ -625,6 +632,11 @@ In the text branch:
       provider = model_provider, batch = !parallel
     )
 ```
+
+Neither call site should contain `is.null(model)` afterwards. Verify with
+`grep -n "is.null(model)" R/annotate_comparisons.R` — the only remaining hits should be
+the two guards inside the estimator functions and the default-resolution line near the top
+of `annotate_comparisons()`.
 
 - [ ] **Step 5: Run tests to verify they pass**
 

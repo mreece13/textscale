@@ -255,3 +255,35 @@ test_that("parallel = TRUE on a non-batch provider emits no fallback message", {
     message = "Batch API is not available"
   )
 })
+
+# --- cost estimation ------------------------------------------------------
+
+test_that("cost estimate is printed for openai", {
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  expect_message(
+    annotate_comparisons(comparisons, instructions = "?", parallel = TRUE),
+    "Estimated API cost"
+  )
+})
+
+test_that("cost estimate is suppressed for non-openai providers", {
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  expect_no_message(
+    annotate_comparisons(comparisons, instructions = "?",
+                         model_provider = "anthropic", parallel = TRUE),
+    message = "Estimated API cost"
+  )
+})
+
+test_that("a NULL model does not error the cost estimator", {
+  expect_null(.cost_estimate_message(list("a"), "sys", NULL, provider = "openai"))
+  expect_null(.cost_estimate_message_image(1, "sys", NULL, provider = "openai"))
+})

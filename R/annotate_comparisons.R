@@ -29,8 +29,10 @@
 
 # Build a cost-estimate message for a set of interpolated prompts.
 # Returns NULL silently when the model is not in the pricing table.
-.cost_estimate_message <- function(prompts, system_prompt, model, batch = FALSE) {
-  if (!model %in% names(.model_prices)) return(NULL)
+.cost_estimate_message <- function(prompts, system_prompt, model,
+                                   provider = "openai", batch = FALSE) {
+  if (!identical(provider, "openai")) return(NULL)
+  if (is.null(model) || !model %in% names(.model_prices)) return(NULL)
 
   p <- .model_prices[[model]]
   if (batch) p <- p * 0.5
@@ -53,9 +55,11 @@
 # .cost_estimate_message(), image token counts can't be derived from
 # character length, so a flat per-image token estimate is assumed.
 # Returns NULL silently when the model is not in the pricing table.
-.cost_estimate_message_image <- function(n, system_prompt, model, batch = FALSE,
+.cost_estimate_message_image <- function(n, system_prompt, model,
+                                          provider = "openai", batch = FALSE,
                                           tokens_per_image = 1500) {
-  if (!model %in% names(.model_prices)) return(NULL)
+  if (!identical(provider, "openai")) return(NULL)
+  if (is.null(model) || !model %in% names(.model_prices)) return(NULL)
 
   p <- .model_prices[[model]]
   if (batch) p <- p * 0.5
@@ -270,22 +274,20 @@ annotate_comparisons <- function(
       )
     }, new_rows$text_a, new_rows$text_b)
 
-    cost_msg <- if (is.null(model)) {
-      NULL
-    } else {
-      .cost_estimate_message_image(length(prompts), system_prompt, model, batch = !parallel)
-    }
+    cost_msg <- .cost_estimate_message_image(
+      length(prompts), system_prompt, model,
+      provider = model_provider, batch = !parallel
+    )
   } else {
     prompts <- do.call(
       ellmer::interpolate,
       c(list(prompt), as.list(new_rows))
     )
 
-    cost_msg <- if (is.null(model)) {
-      NULL
-    } else {
-      .cost_estimate_message(prompts, system_prompt, model, batch = !parallel)
-    }
+    cost_msg <- .cost_estimate_message(
+      prompts, system_prompt, model,
+      provider = model_provider, batch = !parallel
+    )
   }
   if (!is.null(cost_msg)) message(cost_msg)
 

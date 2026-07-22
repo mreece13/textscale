@@ -161,9 +161,12 @@
 #'   written to `cache`. Set to `NULL` to disable checkpointing.
 #'   Ignored when `parallel = TRUE`.
 #' @param parallel Logical. If `FALSE` (the default), annotations are
-#'   submitted via the OpenAI Batch API at 50% of standard prices.
-#'   Set to `TRUE` to use [ellmer::parallel_chat_text()] for immediate
-#'   results at standard prices.
+#'   submitted via the provider's Batch API, typically around 50% of
+#'   standard prices. Only `"openai"`, `"anthropic"`, `"google_gemini"`,
+#'   and `"groq"` support batching; for any other `model_provider` this
+#'   falls back to [ellmer::parallel_chat_text()] automatically. Set to
+#'   `TRUE` to use [ellmer::parallel_chat_text()] for immediate results
+#'   at standard prices.
 #' @param cache Optional path to an `.rds` file. If the file exists,
 #'   cached annotations are matched to the incoming `comparisons` by
 #'   `text_a` and `text_b`. Rows whose text pair is found in the cache
@@ -220,6 +223,9 @@ annotate_comparisons <- function(
   spec <- .resolve_provider(model_provider)
   if (is.null(model)) model <- spec$default
 
+  # Must run before anything downstream reads `parallel` (the cost estimate's
+  # batch-pricing note, the prompt-building branch, and the actual API call
+  # all depend on its final value).
   if (!parallel && !spec$batch) {
     message(
       "The Batch API is not available for provider \"", model_provider,

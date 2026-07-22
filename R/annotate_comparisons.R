@@ -1,9 +1,5 @@
 #' @keywords internal
 #' @export
-.chat_openai <- function(...) ellmer::chat_openai(...)
-
-#' @keywords internal
-#' @export
 .batch_chat_text <- function(...) ellmer::batch_chat_text(...)
 
 #' @keywords internal
@@ -33,8 +29,10 @@
 
 # Build a cost-estimate message for a set of interpolated prompts.
 # Returns NULL silently when the model is not in the pricing table.
-.cost_estimate_message <- function(prompts, system_prompt, model, batch = FALSE) {
-  if (!model %in% names(.model_prices)) return(NULL)
+.cost_estimate_message <- function(prompts, system_prompt, model,
+                                   provider = "openai", batch = FALSE) {
+  if (!identical(provider, "openai")) return(NULL)
+  if (is.null(model) || !model %in% names(.model_prices)) return(NULL)
 
   p <- .model_prices[[model]]
   if (batch) p <- p * 0.5
@@ -57,9 +55,11 @@
 # .cost_estimate_message(), image token counts can't be derived from
 # character length, so a flat per-image token estimate is assumed.
 # Returns NULL silently when the model is not in the pricing table.
-.cost_estimate_message_image <- function(n, system_prompt, model, batch = FALSE,
+.cost_estimate_message_image <- function(n, system_prompt, model,
+                                          provider = "openai", batch = FALSE,
                                           tokens_per_image = 1500) {
-  if (!model %in% names(.model_prices)) return(NULL)
+  if (!identical(provider, "openai")) return(NULL)
+  if (is.null(model) || !model %in% names(.model_prices)) return(NULL)
 
   p <- .model_prices[[model]]
   if (batch) p <- p * 0.5
@@ -93,18 +93,22 @@
 #' column in `comparisons` with `{{column_name}}` syntax (most
 #' commonly `{{text_a}}` and `{{text_b}}`).
 #'
-#' By default, annotations are submitted via the OpenAI Batch API
-#' ([ellmer::batch_chat_text()]), which is 50% cheaper than standard
-#' pricing but may take up to 24 hours to complete. The `path` argument
+#' By default, annotations are submitted via the provider's Batch API
+#' ([ellmer::batch_chat_text()]), which is typically around 50% cheaper
+#' than standard pricing but may take up to 24 hours to complete. Only
+#' `"openai"`, `"anthropic"`, `"google_gemini"`, and `"groq"` support
+#' batching; for any other provider the function falls back to
+#' [ellmer::parallel_chat_text()] automatically. The `path` argument
 #' checkpoints batch progress to a `.json` file so interrupted jobs can
 #' be resumed without re-calling the API. Set `parallel = TRUE` to use
 #' [ellmer::parallel_chat_text()] instead, which returns results
 #' immediately at standard API prices.
 #'
-#' Before sending requests to the API, the function prints an estimated
-#' cost based on approximate token counts (1 token ≈ 4 characters) and
-#' published OpenAI prices. The estimate assumes one output token per
-#' comparison (single-letter response). Prices may be out of date; see
+#' When `model_provider = "openai"`, the function prints an estimated
+#' cost before sending requests, based on approximate token counts
+#' (1 token ~ 4 characters) and published OpenAI prices, assuming one
+#' output token per comparison. No estimate is printed for other
+#' providers. Prices may be out of date; see
 #' <https://openai.com/api/pricing/> for current rates.
 #'
 #' @param comparisons A tibble produced by
@@ -119,9 +123,23 @@
 #'   `"A: {{text_a}}\\nB: {{text_b}}"`. Override this only if you need
 #'   a non-standard document layout. Ignored when
 #'   `document_type = "image"`.
-#' @param model Character string naming the OpenAI model to use.
-#'   Defaults to `"gpt-5.4-mini"`. When `document_type = "image"`, must
-#'   name a vision-capable model.
+#' @param model_provider Character string naming the LLM provider, passed
+#'   to the corresponding [ellmer] chat constructor. Defaults to
+#'   `"openai"`. Supported values include `"openai"`, `"anthropic"`,
+#'   `"google_gemini"`, `"groq"`, `"ollama"`, `"openrouter"`, and
+#'   `"mistral"`; supplying an unrecognised value raises an error listing
+#'   every valid option. Providers other than `"openai"`, `"anthropic"`,
+#'   `"google_gemini"`, and `"groq"` do not support the Batch API, so
+#'   `parallel` is set to `TRUE` automatically with a message.
+#' @param model Character string naming the model to use within
+#'   `model_provider`. When `NULL` (the default), a provider-specific
+#'   default is used: `"gpt-5.4-mini"` for `"openai"` and
+#'   `"claude-haiku-4-5"` for `"anthropic"`; most other providers fall back
+#'   to whatever default `ellmer` supplies. `"ollama"` and `"azure_openai"`
+#'   are exceptions: `ellmer`'s constructors for those two providers have no
+#'   default model, so `model` must be supplied explicitly or the call will
+#'   error. When `document_type = "image"`, must name a vision-capable
+#'   model.
 #' @param document_type One of `"text"` (default) or `"image"`. When
 #'   `"image"`, `text_a`/`text_b` in `comparisons` are treated as paths
 #'   to local image files: each is attached to the LLM turn via
@@ -143,9 +161,12 @@
 #'   written to `cache`. Set to `NULL` to disable checkpointing.
 #'   Ignored when `parallel = TRUE`.
 #' @param parallel Logical. If `FALSE` (the default), annotations are
-#'   submitted via the OpenAI Batch API at 50% of standard prices.
-#'   Set to `TRUE` to use [ellmer::parallel_chat_text()] for immediate
-#'   results at standard prices.
+#'   submitted via the provider's Batch API, typically around 50% of
+#'   standard prices. Only `"openai"`, `"anthropic"`, `"google_gemini"`,
+#'   and `"groq"` support batching; for any other `model_provider` this
+#'   falls back to [ellmer::parallel_chat_text()] automatically. Set to
+#'   `TRUE` to use [ellmer::parallel_chat_text()] for immediate results
+#'   at standard prices.
 #' @param cache Optional path to an `.rds` file. If the file exists,
 #'   cached annotations are matched to the incoming `comparisons` by
 #'   `text_a` and `text_b`. Rows whose text pair is found in the cache
@@ -156,6 +177,15 @@
 #'   textscale carry a prompt hash and will be ignored if the prompt
 #'   changes; externally supplied caches (no hash attribute) bypass
 #'   this check.
+#'   Note that the cache key covers the prompt and system prompt but not
+#'   `model_provider` or `model`, so changing provider or model still
+#'   reuses existing cached annotations (upgrading the default model does
+#'   not invalidate old caches). The annotator identity is recorded
+#'   separately and checked on read: if it differs from the current
+#'   `model_provider`/`model`, a warning is issued (but the cache is still
+#'   reused). Delete the cache file or point `cache` at a new path to
+#'   re-annotate. Caches written before this check was added carry no
+#'   annotator record and never warn.
 #' @param ... Additional arguments passed to
 #'   [ellmer::batch_chat_text()] or [ellmer::parallel_chat_text()].
 #'
@@ -176,7 +206,8 @@ annotate_comparisons <- function(
     comparisons,
     instructions = NULL,
     prompt = "A: {{text_a}}\nB: {{text_b}}",
-    model = "gpt-5.4-mini",
+    model_provider = "openai",
+    model = NULL,
     document_type = c("text", "image"),
     resize = "high",
     system_prompt = NULL,
@@ -187,6 +218,21 @@ annotate_comparisons <- function(
     ...) {
 
   document_type <- match.arg(document_type)
+
+  spec <- .resolve_provider(model_provider)
+  if (is.null(model)) model <- spec$default
+
+  # Must run before anything downstream reads `parallel`: both the cost
+  # estimate's batch-pricing note and the batch-vs-parallel API dispatch
+  # depend on its final value.
+  if (!parallel && !spec$batch) {
+    message(
+      "The Batch API is not available for provider \"", model_provider,
+      "\"; using parallel_chat_text() instead. Results are immediate but ",
+      "priced at standard rates."
+    )
+    parallel <- TRUE
+  }
 
   if (is.null(system_prompt)) {
     system_prompt <- if (allow_ties) {
@@ -212,6 +258,12 @@ annotate_comparisons <- function(
     .prompt_hash(prompt, system_prompt)
   }
 
+  # Identifies which provider/model produced (or will produce) the cached
+  # annotations. Stored alongside, but never folded into, prompt_hash: hash
+  # must stay provider/model-agnostic so upgrading the default model does not
+  # invalidate existing user caches.
+  annotator <- paste(model_provider, model %||% "<default>")
+
   # Start with all winners unknown
   comparisons$winner <- NA_character_
 
@@ -224,6 +276,16 @@ annotate_comparisons <- function(
       message("Prompt has changed; ignoring cached annotations.")
       cached <- NULL
     } else if ("winner" %in% names(cached)) {
+      cached_annotator <- attr(cached, "annotator")
+      if (!is.null(cached_annotator) && !identical(cached_annotator, annotator)) {
+        warning(
+          "Cached annotations were produced by a different annotator ",
+          "(cached: ", cached_annotator, "; current: ", annotator, "). ",
+          "Scores may not be comparable across providers/models. Delete the ",
+          "cache file or pass a different `cache` path to re-annotate.",
+          call. = FALSE
+        )
+      }
       key_new    <- paste(comparisons$text_a, comparisons$text_b, sep = "\t")
       key_cached <- paste(cached$text_a,      cached$text_b,      sep = "\t")
       idx <- match(key_new, key_cached)
@@ -241,6 +303,7 @@ annotate_comparisons <- function(
   if (n_new == 0) {
     if (!is.null(cache)) {
       attr(comparisons, "prompt_hash") <- hash
+      attr(comparisons, "annotator")   <- annotator
       .ensure_dir(cache)
       saveRDS(comparisons, cache)
     }
@@ -249,7 +312,7 @@ annotate_comparisons <- function(
 
   # Annotate only uncached rows
   new_rows <- comparisons[needs_annotation, ]
-  chat <- .chat_openai(system_prompt, model = model)
+  chat <- .chat_provider(model_provider, system_prompt, model)
 
   if (document_type == "image") {
     prompts <- Map(function(path_a, path_b) {
@@ -261,14 +324,20 @@ annotate_comparisons <- function(
       )
     }, new_rows$text_a, new_rows$text_b)
 
-    cost_msg <- .cost_estimate_message_image(length(prompts), system_prompt, model, batch = !parallel)
+    cost_msg <- .cost_estimate_message_image(
+      length(prompts), system_prompt, model,
+      provider = model_provider, batch = !parallel
+    )
   } else {
     prompts <- do.call(
       ellmer::interpolate,
       c(list(prompt), as.list(new_rows))
     )
 
-    cost_msg <- .cost_estimate_message(prompts, system_prompt, model, batch = !parallel)
+    cost_msg <- .cost_estimate_message(
+      prompts, system_prompt, model,
+      provider = model_provider, batch = !parallel
+    )
   }
   if (!is.null(cost_msg)) message(cost_msg)
 
@@ -312,6 +381,7 @@ annotate_comparisons <- function(
 
   if (!is.null(cache)) {
     attr(comparisons, "prompt_hash") <- hash
+    attr(comparisons, "annotator")   <- annotator
     .ensure_dir(cache)
     saveRDS(comparisons, cache)
   }

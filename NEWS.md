@@ -1,4 +1,16 @@
-# textscale (development)
+# textscale (development version)
+
+* `annotate_comparisons()` gains a `model_provider` argument, and `textscale()`
+  gains `llm_provider`, allowing annotation through any of 20 providers
+  supported by `ellmer` (Anthropic, Google Gemini, Groq, Ollama, OpenRouter,
+  Mistral, and others) rather than only OpenAI. An unrecognised provider
+  raises an error listing every valid option.
+* `model` and `llm_model` now default to `NULL`, resolving to a provider-specific
+  default. Behaviour is unchanged for OpenAI users, who still get `"gpt-5.4-mini"`.
+* Providers without Batch API support automatically use
+  `ellmer::parallel_chat_text()`, with a message explaining the switch.
+* Cost estimates are printed only for OpenAI, whose published prices the estimate
+  is based on.
 
 * `textscale()`, `get_embeddings()`, and `annotate_comparisons()` gain a
   `document_type` argument (`"text"` or `"image"`) for scaling image

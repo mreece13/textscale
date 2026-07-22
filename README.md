@@ -34,6 +34,19 @@ readRenviron("~/.Renviron")  # reload so the key is available immediately
 You can get a key at [platform.openai.com](https://platform.openai.com/api-keys).
 To verify it's set: `Sys.getenv("OPENAI_API_KEY")`.
 
+To use a provider other than OpenAI, set `llm_provider` (and optionally
+`llm_model`):
+
+``` r
+result <- textscale(documents, prompt = "Which text is more conservative?",
+                    llm_provider = "anthropic")
+```
+
+Each provider reads its own credentials — see the corresponding `ellmer`
+`chat_*()` function for details. Run
+`annotate_comparisons(data.frame(), model_provider = "?")` to see the full
+list of valid provider names in the resulting error message.
+
 Scoring image documents (`document_type = "image"` in `textscale()`) also
 requires an [OpenRouter](https://openrouter.ai/) API key, set as
 `OPENROUTER_API_KEY`, used to retrieve multimodal embeddings. Add it to
@@ -69,8 +82,9 @@ vignette for a worked example using the Carlson & Montgomery (2017) Wisconsin
 ads dataset.
 
 `textscale()` handles the full pipeline: generating pairwise comparisons,
-retrieving embeddings, annotating pairs via the OpenAI Batch API, fitting
-and validating a model on a held-out test split, refitting on all
+retrieving embeddings, annotating pairs via the LLM provider's Batch API
+(falling back to parallel requests for providers that don't offer one),
+fitting and validating a model on a held-out test split, refitting on all
 comparisons, and returning scores for every document.
 
 The individual pipeline steps are also exported if you need finer control:

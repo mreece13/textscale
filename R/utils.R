@@ -1,3 +1,6 @@
+# Return x unless it is NULL, in which case return y.
+`%||%` <- function(x, y) if (is.null(x)) y else x
+
 # Create the parent directory of a file path if it does not already exist.
 .ensure_dir <- function(path) {
   dir <- dirname(path)

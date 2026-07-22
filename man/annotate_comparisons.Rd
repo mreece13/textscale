@@ -8,7 +8,8 @@ annotate_comparisons(
   comparisons,
   instructions = NULL,
   prompt = "A: {{text_a}}\\nB: {{text_b}}",
-  model = "gpt-5.4-mini",
+  model_provider = "openai",
+  model = NULL,
   document_type = c("text", "image"),
   resize = "high",
   system_prompt = NULL,
@@ -35,9 +36,24 @@ formatting each document pair. Defaults to
 a non-standard document layout. Ignored when
 \code{document_type = "image"}.}
 
-\item{model}{Character string naming the OpenAI model to use.
-Defaults to \code{"gpt-5.4-mini"}. When \code{document_type = "image"}, must
-name a vision-capable model.}
+\item{model_provider}{Character string naming the LLM provider, passed
+to the corresponding \link[ellmer:ellmer-package]{ellmer::ellmer} chat constructor. Defaults to
+\code{"openai"}. Supported values include \code{"openai"}, \code{"anthropic"},
+\code{"google_gemini"}, \code{"groq"}, \code{"ollama"}, \code{"openrouter"}, and
+\code{"mistral"}; supplying an unrecognised value raises an error listing
+every valid option. Providers other than \code{"openai"}, \code{"anthropic"},
+\code{"google_gemini"}, and \code{"groq"} do not support the Batch API, so
+\code{parallel} is set to \code{TRUE} automatically with a message.}
+
+\item{model}{Character string naming the model to use within
+\code{model_provider}. When \code{NULL} (the default), a provider-specific
+default is used: \code{"gpt-5.4-mini"} for \code{"openai"} and
+\code{"claude-haiku-4-5"} for \code{"anthropic"}; most other providers fall back
+to whatever default \code{ellmer} supplies. \code{"ollama"} and \code{"azure_openai"}
+are exceptions: \code{ellmer}'s constructors for those two providers have no
+default model, so \code{model} must be supplied explicitly or the call will
+error. When \code{document_type = "image"}, must name a vision-capable
+model.}
 
 \item{document_type}{One of \code{"text"} (default) or \code{"image"}. When
 \code{"image"}, \code{text_a}/\code{text_b} in \code{comparisons} are treated as paths
@@ -72,9 +88,12 @@ written to \code{cache}. Set to \code{NULL} to disable checkpointing.
 Ignored when \code{parallel = TRUE}.}
 
 \item{parallel}{Logical. If \code{FALSE} (the default), annotations are
-submitted via the OpenAI Batch API at 50\% of standard prices.
-Set to \code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate
-results at standard prices.}
+submitted via the provider's Batch API, typically around 50\% of
+standard prices. Only \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"},
+and \code{"groq"} support batching; for any other \code{model_provider} this
+falls back to \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} automatically. Set to
+\code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate results
+at standard prices.}
 
 \item{cache}{Optional path to an \code{.rds} file. If the file exists,
 cached annotations are matched to the incoming \code{comparisons} by
@@ -85,7 +104,16 @@ to the LLM. The updated result (cached + new) is written back to
 annotated and nothing is written to disk. Caches written by
 textscale carry a prompt hash and will be ignored if the prompt
 changes; externally supplied caches (no hash attribute) bypass
-this check.}
+this check.
+Note that the cache key covers the prompt and system prompt but not
+\code{model_provider} or \code{model}, so changing provider or model still
+reuses existing cached annotations (upgrading the default model does
+not invalidate old caches). The annotator identity is recorded
+separately and checked on read: if it differs from the current
+\code{model_provider}/\code{model}, a warning is issued (but the cache is still
+reused). Delete the cache file or point \code{cache} at a new path to
+re-annotate. Caches written before this check was added carry no
+annotator record and never warn.}
 
 \item{...}{Additional arguments passed to
 \code{\link[ellmer:batch_chat]{ellmer::batch_chat_text()}} or \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}}.}
@@ -112,17 +140,21 @@ For advanced use, the \code{prompt} argument is an
 column in \code{comparisons} with \code{{{column_name}}} syntax (most
 commonly \code{{{text_a}}} and \code{{{text_b}}}).
 
-By default, annotations are submitted via the OpenAI Batch API
-(\code{\link[ellmer:batch_chat]{ellmer::batch_chat_text()}}), which is 50\% cheaper than standard
-pricing but may take up to 24 hours to complete. The \code{path} argument
+By default, annotations are submitted via the provider's Batch API
+(\code{\link[ellmer:batch_chat]{ellmer::batch_chat_text()}}), which is typically around 50\% cheaper
+than standard pricing but may take up to 24 hours to complete. Only
+\code{"openai"}, \code{"anthropic"}, \code{"google_gemini"}, and \code{"groq"} support
+batching; for any other provider the function falls back to
+\code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} automatically. The \code{path} argument
 checkpoints batch progress to a \code{.json} file so interrupted jobs can
 be resumed without re-calling the API. Set \code{parallel = TRUE} to use
 \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} instead, which returns results
 immediately at standard API prices.
 
-Before sending requests to the API, the function prints an estimated
-cost based on approximate token counts (1 token ≈ 4 characters) and
-published OpenAI prices. The estimate assumes one output token per
-comparison (single-letter response). Prices may be out of date; see
+When \code{model_provider = "openai"}, the function prints an estimated
+cost before sending requests, based on approximate token counts
+(1 token ~ 4 characters) and published OpenAI prices, assuming one
+output token per comparison. No estimate is printed for other
+providers. Prices may be out of date; see
 \url{https://openai.com/api/pricing/} for current rates.
 }

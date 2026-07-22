@@ -14,7 +14,8 @@ textscale(
   n_train = 10000,
   n_test = 5000,
   seed = NULL,
-  llm_model = "gpt-5.4-mini",
+  llm_provider = "openai",
+  llm_model = NULL,
   embedding_model = NULL,
   embeddings_cache = "textscale_embeddings.rds",
   annotations_cache = "textscale_annotations.rds",
@@ -68,8 +69,14 @@ Defaults to \code{5000}.}
 \item{seed}{Integer random seed for reproducible pair sampling.
 Defaults to \code{NULL}.}
 
-\item{llm_model}{OpenAI model name used for annotation. Defaults to
-\code{"gpt-5.4-mini"}.}
+\item{llm_provider}{Character string naming the LLM provider used for
+annotation. Defaults to \code{"openai"}. Passed to
+\code{\link[=annotate_comparisons]{annotate_comparisons()}} as \code{model_provider}; see there for the full
+list of supported providers.}
+
+\item{llm_model}{Character string naming the model to use within
+\code{llm_provider}. When \code{NULL} (the default), a provider-specific
+default is used.}
 
 \item{embedding_model}{Character string naming the embedding model to
 use. When \code{NULL} (the default), \code{\link[=get_embeddings]{get_embeddings()}} picks a built-in
@@ -92,9 +99,12 @@ Set to \code{NULL} to disable checkpointing. Ignored when
 \code{parallel = TRUE}.}
 
 \item{parallel}{Logical. If \code{FALSE} (the default), annotations are
-submitted via the OpenAI Batch API at 50\% of standard prices.
-Set to \code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate
-results at standard prices.}
+submitted via the provider's Batch API, typically around 50\% of
+standard prices. Only \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"},
+and \code{"groq"} support batching; for any other \code{llm_provider} this
+falls back to \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} automatically. Set to
+\code{TRUE} to use \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}} for immediate results
+at standard prices.}
 
 \item{allow_ties}{Logical. If \code{TRUE} (the default), the LLM may
 respond with \code{"tie"} when the two texts are indistinguishable.

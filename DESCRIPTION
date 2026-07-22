@@ -18,7 +18,7 @@ RoxygenNote: 7.3.3
 Imports: 
     dplyr,
     e1071,
-    ellmer,
+    ellmer (>= 0.4.2),
     fuzzylink,
     ggplot2,
     glmnet,
@@ -30,7 +30,7 @@ Imports:
 Suggests:
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0),
+    testthat (>= 3.1.5),
     withr
 Config/testthat/edition: 3
 VignetteBuilder: knitr

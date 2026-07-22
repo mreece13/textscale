@@ -38,8 +38,13 @@
 #'   Defaults to `5000`.
 #' @param seed Integer random seed for reproducible pair sampling.
 #'   Defaults to `NULL`.
-#' @param llm_model OpenAI model name used for annotation. Defaults to
-#'   `"gpt-5.4-mini"`.
+#' @param llm_provider Character string naming the LLM provider used for
+#'   annotation. Defaults to `"openai"`. Passed to
+#'   [annotate_comparisons()] as `model_provider`; see there for the full
+#'   list of supported providers.
+#' @param llm_model Character string naming the model to use within
+#'   `llm_provider`. When `NULL` (the default), a provider-specific
+#'   default is used.
 #' @param embeddings_cache File path for caching embeddings as an RDS
 #'   file. Passed to [get_embeddings()]. Defaults to
 #'   `"textscale_embeddings.rds"` in the current working directory.
@@ -54,9 +59,12 @@
 #'   Set to `NULL` to disable checkpointing. Ignored when
 #'   `parallel = TRUE`.
 #' @param parallel Logical. If `FALSE` (the default), annotations are
-#'   submitted via the OpenAI Batch API at 50% of standard prices.
-#'   Set to `TRUE` to use [ellmer::parallel_chat_text()] for immediate
-#'   results at standard prices.
+#'   submitted via the provider's Batch API, typically around 50% of
+#'   standard prices. Only `"openai"`, `"anthropic"`, `"google_gemini"`,
+#'   and `"groq"` support batching; for any other `llm_provider` this
+#'   falls back to [ellmer::parallel_chat_text()] automatically. Set to
+#'   `TRUE` to use [ellmer::parallel_chat_text()] for immediate results
+#'   at standard prices.
 #' @param method Fitting method passed to [fit_model()]. One of
 #'   `"ridge"` (default), `"lasso"`, `"enet"`, or `"svm"`.
 #' @param ci Logical. If `TRUE`, the `scores` element of the returned
@@ -110,7 +118,8 @@ textscale <- function(
     n_train = 10000,
     n_test = 5000,
     seed = NULL,
-    llm_model = "gpt-5.4-mini",
+    llm_provider = "openai",
+    llm_model = NULL,
     embedding_model = NULL,
     embeddings_cache = "textscale_embeddings.rds",
     annotations_cache = "textscale_annotations.rds",
@@ -125,6 +134,12 @@ textscale <- function(
     ...) {
 
   document_type <- match.arg(document_type)
+
+  # Validate llm_provider up front, before any billable work (embeddings)
+  # happens. Without this, a typo'd provider name is only caught after
+  # get_embeddings() has already run and been paid for. The result is
+  # discarded; this call exists solely for its error side effect.
+  .resolve_provider(llm_provider)
 
   # When holdout is supplied, don't pass prop
   use_prop <- if (!is.null(holdout)) NULL else prop
@@ -152,7 +167,8 @@ textscale <- function(
   comparisons <- annotate_comparisons(
     comparisons,
     instructions  = prompt,
-    model         = llm_model,
+    model_provider = llm_provider,
+    model          = llm_model,
     document_type = document_type,
     allow_ties    = allow_ties,
     cache         = annotations_cache,

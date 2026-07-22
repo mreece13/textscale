@@ -379,6 +379,30 @@ test_that("textscale() forwards llm_provider and llm_model", {
   expect_equal(captured$model, "llama3.2")
 })
 
+test_that("textscale() defaults llm_provider to openai and llm_model to NULL", {
+  captured <- NULL
+  local_mocked_bindings(
+    get_embeddings = function(documents, ...) {
+      m <- matrix(stats::rnorm(length(documents) * 4), nrow = length(documents))
+      rownames(m) <- documents
+      m
+    },
+    annotate_comparisons = function(comparisons, model_provider, model, ...) {
+      captured <<- list(provider = model_provider, model = model)
+      comparisons$winner <- "A"
+      comparisons
+    },
+    fit_model = function(...) structure(list(), class = "textscale_model"),
+    score_documents = function(...) stats::setNames(rep(0, length(docs)), docs)
+  )
+
+  textscale(docs, prompt = "?",
+            validate = FALSE, embeddings_cache = NULL, annotations_cache = NULL)
+
+  expect_equal(captured$provider, "openai")
+  expect_null(captured$model)
+})
+
 test_that("textscale() validates llm_provider before calling get_embeddings", {
   local_mocked_bindings(
     get_embeddings = function(...) stop("get_embeddings must not be called")

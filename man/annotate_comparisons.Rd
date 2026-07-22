@@ -48,9 +48,12 @@ every valid option. Providers other than \code{"openai"}, \code{"anthropic"},
 \item{model}{Character string naming the model to use within
 \code{model_provider}. When \code{NULL} (the default), a provider-specific
 default is used: \code{"gpt-5.4-mini"} for \code{"openai"} and
-\code{"claude-haiku-4-5"} for \code{"anthropic"}; other providers fall back to
-whatever default \code{ellmer} supplies. When \code{document_type = "image"},
-must name a vision-capable model.}
+\code{"claude-haiku-4-5"} for \code{"anthropic"}; most other providers fall back
+to whatever default \code{ellmer} supplies. \code{"ollama"} and \code{"azure_openai"}
+are exceptions: \code{ellmer}'s constructors for those two providers have no
+default model, so \code{model} must be supplied explicitly or the call will
+error. When \code{document_type = "image"}, must name a vision-capable
+model.}
 
 \item{document_type}{One of \code{"text"} (default) or \code{"image"}. When
 \code{"image"}, \code{text_a}/\code{text_b} in \code{comparisons} are treated as paths
@@ -100,9 +103,15 @@ textscale carry a prompt hash and will be ignored if the prompt
 changes; externally supplied caches (no hash attribute) bypass
 this check.
 Note that the cache key covers the prompt and system prompt but not
-\code{model_provider} or \code{model}. Changing provider or model will reuse
-existing cached annotations; delete the cache file or point \code{cache}
-at a new path to re-annotate.}
+\code{model_provider} or \code{model}, so changing provider or model still
+reuses existing cached annotations (upgrading the default model does
+not invalidate old caches). The annotator identity is recorded
+separately and checked on read: if it differs from the current
+\code{model_provider}/\code{model}, a warning is issued (but the cache is still
+reused). Delete the cache file or point \code{cache} at a new path to
+re-annotate. Caches written before this check was added, or created
+with an all-\code{NA} \code{winner} column, carry no annotator record and never
+warn.}
 
 \item{...}{Additional arguments passed to
 \code{\link[ellmer:batch_chat]{ellmer::batch_chat_text()}} or \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}}.}

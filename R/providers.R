@@ -12,9 +12,18 @@
 #           default is materially pricier than the provider's cheap tier
 #           (ellmer 0.4.2 defaults: openai gpt-5.4, anthropic claude-sonnet-4-6,
 #           google_gemini gemini-3.5-flash, groq openai/gpt-oss-20b).
+#           NOTE: ellmer's chat_ollama() and chat_azure_openai() have no
+#           default for their `model` formal (it is required), so
+#           default = NULL does NOT mean "ellmer picks a default" for those
+#           two providers -- callers must always pass an explicit `model`.
 #
 # chat_claude() and chat_google_vertex() aliases are intentionally omitted;
 # chat_claude() is an alias for chat_anthropic().
+#
+# chat_openai_compatible() and chat_vllm() are intentionally NOT registered:
+# both require a `base_url` constructor argument (chat_vllm() also requires
+# `model`) that .chat_provider() has no way to supply, so there is no
+# argument combination under which either would actually work.
 .providers <- list(
   openai            = list(fn = "chat_openai",            batch = TRUE,  default = "gpt-5.4-mini"),
   anthropic         = list(fn = "chat_anthropic",         batch = TRUE,  default = "claude-haiku-4-5"),
@@ -31,17 +40,15 @@
   lmstudio          = list(fn = "chat_lmstudio",          batch = FALSE, default = NULL),
   mistral           = list(fn = "chat_mistral",           batch = FALSE, default = NULL),
   ollama            = list(fn = "chat_ollama",            batch = FALSE, default = NULL),
-  openai_compatible = list(fn = "chat_openai_compatible", batch = FALSE, default = NULL),
   openrouter        = list(fn = "chat_openrouter",        batch = FALSE, default = NULL),
   perplexity        = list(fn = "chat_perplexity",        batch = FALSE, default = NULL),
   portkey           = list(fn = "chat_portkey",           batch = FALSE, default = NULL),
   posit             = list(fn = "chat_posit",             batch = FALSE, default = NULL),
-  snowflake         = list(fn = "chat_snowflake",         batch = FALSE, default = NULL),
-  vllm              = list(fn = "chat_vllm",              batch = FALSE, default = NULL)
+  snowflake         = list(fn = "chat_snowflake",         batch = FALSE, default = NULL)
 )
 
 # Look up a provider, erroring with the full list of valid names. Deliberately
-# not match.arg(): with 22 options its error message is unreadable, and we want
+# not match.arg(): with 20 options its error message is unreadable, and we want
 # the list wrapped across lines.
 #' @keywords internal
 #' @export

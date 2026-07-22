@@ -134,9 +134,12 @@
 #' @param model Character string naming the model to use within
 #'   `model_provider`. When `NULL` (the default), a provider-specific
 #'   default is used: `"gpt-5.4-mini"` for `"openai"` and
-#'   `"claude-haiku-4-5"` for `"anthropic"`; other providers fall back to
-#'   whatever default `ellmer` supplies. When `document_type = "image"`,
-#'   must name a vision-capable model.
+#'   `"claude-haiku-4-5"` for `"anthropic"`; most other providers fall back
+#'   to whatever default `ellmer` supplies. `"ollama"` and `"azure_openai"`
+#'   are exceptions: `ellmer`'s constructors for those two providers have no
+#'   default model, so `model` must be supplied explicitly or the call will
+#'   error. When `document_type = "image"`, must name a vision-capable
+#'   model.
 #' @param document_type One of `"text"` (default) or `"image"`. When
 #'   `"image"`, `text_a`/`text_b` in `comparisons` are treated as paths
 #'   to local image files: each is attached to the LLM turn via

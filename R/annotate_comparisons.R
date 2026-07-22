@@ -184,9 +184,8 @@
 #'   separately and checked on read: if it differs from the current
 #'   `model_provider`/`model`, a warning is issued (but the cache is still
 #'   reused). Delete the cache file or point `cache` at a new path to
-#'   re-annotate. Caches written before this check was added, or created
-#'   with an all-`NA` `winner` column, carry no annotator record and never
-#'   warn.
+#'   re-annotate. Caches written before this check was added carry no
+#'   annotator record and never warn.
 #' @param ... Additional arguments passed to
 #'   [ellmer::batch_chat_text()] or [ellmer::parallel_chat_text()].
 #'
@@ -223,9 +222,9 @@ annotate_comparisons <- function(
   spec <- .resolve_provider(model_provider)
   if (is.null(model)) model <- spec$default
 
-  # Must run before anything downstream reads `parallel` (the cost estimate's
-  # batch-pricing note, the prompt-building branch, and the actual API call
-  # all depend on its final value).
+  # Must run before anything downstream reads `parallel`: both the cost
+  # estimate's batch-pricing note and the batch-vs-parallel API dispatch
+  # depend on its final value.
   if (!parallel && !spec$batch) {
     message(
       "The Batch API is not available for provider \"", model_provider,

@@ -112,9 +112,8 @@ not invalidate old caches). The annotator identity is recorded
 separately and checked on read: if it differs from the current
 \code{model_provider}/\code{model}, a warning is issued (but the cache is still
 reused). Delete the cache file or point \code{cache} at a new path to
-re-annotate. Caches written before this check was added, or created
-with an all-\code{NA} \code{winner} column, carry no annotator record and never
-warn.}
+re-annotate. Caches written before this check was added carry no
+annotator record and never warn.}
 
 \item{...}{Additional arguments passed to
 \code{\link[ellmer:batch_chat]{ellmer::batch_chat_text()}} or \code{\link[ellmer:parallel_chat]{ellmer::parallel_chat_text()}}.}

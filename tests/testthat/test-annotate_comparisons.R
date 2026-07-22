@@ -378,3 +378,15 @@ test_that("textscale() forwards llm_provider and llm_model", {
   expect_equal(captured$provider, "ollama")
   expect_equal(captured$model, "llama3.2")
 })
+
+test_that("textscale() validates llm_provider before calling get_embeddings", {
+  local_mocked_bindings(
+    get_embeddings = function(...) stop("get_embeddings must not be called")
+  )
+
+  expect_error(
+    textscale(docs, prompt = "?", llm_provider = "not-a-real-provider",
+              validate = FALSE, embeddings_cache = NULL, annotations_cache = NULL),
+    "Unknown `model_provider`"
+  )
+})

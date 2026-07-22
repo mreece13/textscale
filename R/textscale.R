@@ -135,6 +135,12 @@ textscale <- function(
 
   document_type <- match.arg(document_type)
 
+  # Validate llm_provider up front, before any billable work (embeddings)
+  # happens. Without this, a typo'd provider name is only caught after
+  # get_embeddings() has already run and been paid for. The result is
+  # discarded; this call exists solely for its error side effect.
+  .resolve_provider(llm_provider)
+
   # When holdout is supplied, don't pass prop
   use_prop <- if (!is.null(holdout)) NULL else prop
 

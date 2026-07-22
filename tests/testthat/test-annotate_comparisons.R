@@ -27,6 +27,60 @@ test_that("cache file is written after annotation", {
   expect_equal(readRDS(tmp_cache), result)
 })
 
+# --- annotator mismatch warning -------------------------------------------
+
+test_that("re-reading a cache with the same provider warns nothing", {
+  tmp_cache <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp_cache), add = TRUE)
+
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  annotate_comparisons(comparisons, instructions = "?", model_provider = "openai",
+                       cache = tmp_cache, parallel = TRUE)
+
+  expect_no_warning(
+    annotate_comparisons(comparisons, instructions = "?", model_provider = "openai",
+                         cache = tmp_cache, parallel = TRUE)
+  )
+})
+
+test_that("re-reading a cache with a different provider warns and names both", {
+  tmp_cache <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp_cache), add = TRUE)
+
+  local_mocked_bindings(
+    .chat_provider = function(...) NULL,
+    .parallel_chat_text = function(chat, prompts, ...) rep("A", length(prompts))
+  )
+
+  annotate_comparisons(comparisons, instructions = "?", model_provider = "openai",
+                       cache = tmp_cache, parallel = TRUE)
+
+  expect_warning(
+    annotate_comparisons(comparisons, instructions = "?", model_provider = "anthropic",
+                         cache = tmp_cache, parallel = TRUE),
+    "openai.*anthropic|anthropic.*openai"
+  )
+})
+
+test_that("a cache with no annotator attribute (pre-fix cache) does not warn", {
+  tmp_cache <- tempfile(fileext = ".rds")
+  on.exit(unlink(tmp_cache), add = TRUE)
+
+  legacy <- comparisons
+  legacy$winner <- "A"
+  hash <- .prompt_hash("A: {{text_a}}\nB: {{text_b}}", "Respond with 'A', 'B', or 'tie'.")
+  attr(legacy, "prompt_hash") <- hash
+  saveRDS(legacy, tmp_cache)
+
+  expect_no_warning(
+    annotate_comparisons(comparisons, cache = tmp_cache, parallel = TRUE)
+  )
+})
+
 # --- allow_ties ---------------------------------------------------------------
 
 test_that("allow_ties = TRUE preserves tie responses", {

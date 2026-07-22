@@ -172,9 +172,15 @@
 #'   changes; externally supplied caches (no hash attribute) bypass
 #'   this check.
 #'   Note that the cache key covers the prompt and system prompt but not
-#'   `model_provider` or `model`. Changing provider or model will reuse
-#'   existing cached annotations; delete the cache file or point `cache`
-#'   at a new path to re-annotate.
+#'   `model_provider` or `model`, so changing provider or model still
+#'   reuses existing cached annotations (upgrading the default model does
+#'   not invalidate old caches). The annotator identity is recorded
+#'   separately and checked on read: if it differs from the current
+#'   `model_provider`/`model`, a warning is issued (but the cache is still
+#'   reused). Delete the cache file or point `cache` at a new path to
+#'   re-annotate. Caches written before this check was added, or created
+#'   with an all-`NA` `winner` column, carry no annotator record and never
+#'   warn.
 #' @param ... Additional arguments passed to
 #'   [ellmer::batch_chat_text()] or [ellmer::parallel_chat_text()].
 #'
@@ -244,6 +250,12 @@ annotate_comparisons <- function(
     .prompt_hash(prompt, system_prompt)
   }
 
+  # Identifies which provider/model produced (or will produce) the cached
+  # annotations. Stored alongside, but never folded into, prompt_hash: hash
+  # must stay provider/model-agnostic so upgrading the default model does not
+  # invalidate existing user caches.
+  annotator <- paste(model_provider, model %||% "<default>")
+
   # Start with all winners unknown
   comparisons$winner <- NA_character_
 
@@ -256,6 +268,16 @@ annotate_comparisons <- function(
       message("Prompt has changed; ignoring cached annotations.")
       cached <- NULL
     } else if ("winner" %in% names(cached)) {
+      cached_annotator <- attr(cached, "annotator")
+      if (!is.null(cached_annotator) && !identical(cached_annotator, annotator)) {
+        warning(
+          "Cached annotations were produced by a different annotator ",
+          "(cached: ", cached_annotator, "; current: ", annotator, "). ",
+          "Scores may not be comparable across providers/models. Delete the ",
+          "cache file or pass a different `cache` path to re-annotate.",
+          call. = FALSE
+        )
+      }
       key_new    <- paste(comparisons$text_a, comparisons$text_b, sep = "\t")
       key_cached <- paste(cached$text_a,      cached$text_b,      sep = "\t")
       idx <- match(key_new, key_cached)
@@ -273,6 +295,7 @@ annotate_comparisons <- function(
   if (n_new == 0) {
     if (!is.null(cache)) {
       attr(comparisons, "prompt_hash") <- hash
+      attr(comparisons, "annotator")   <- annotator
       .ensure_dir(cache)
       saveRDS(comparisons, cache)
     }
@@ -350,6 +373,7 @@ annotate_comparisons <- function(
 
   if (!is.null(cache)) {
     attr(comparisons, "prompt_hash") <- hash
+    attr(comparisons, "annotator")   <- annotator
     .ensure_dir(cache)
     saveRDS(comparisons, cache)
   }
